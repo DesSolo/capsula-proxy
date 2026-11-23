@@ -1,0 +1,9 @@
+.idea
+bin
+/settings.yaml
+/ca-cert.pem
+/ca-key.pem
+/ring.json
+/proxy.log
+/proxy.log.1
+/assets/status.ogg

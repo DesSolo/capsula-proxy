@@ -1,0 +1,13 @@
+#!/bin/sh
+# /etc/init.d/S96capsula-proxy — автозапуск локального MITM на колонке
+BIN=/data/capsula-proxy/capsula-proxy
+CFG=/data/capsula-proxy/settings.yaml
+case "$1" in
+  start)
+    echo "Starting capsula-proxy..."
+    start-stop-daemon -S -b -x $BIN -- $CFG ;;
+  stop)
+    start-stop-daemon -K -x $BIN ;;
+  restart) "$0" stop; sleep 1; "$0" start ;;
+  *) echo "usage: $0 {start|stop|restart}";;
+esac

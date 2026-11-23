@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>capsula-proxy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>capsula-proxy</h1>
+    <div class="row bar" id="bar"><span class="it muted">Загрузка статуса…</span></div>
+  </header>
+
+  <section class="panel" aria-labelledby="controlTitle">
+    <h2 id="controlTitle">Управление колонкой</h2>
+    <div class="player" id="npBox" hidden>
+      <div>
+        <h3>Сейчас играет</h3>
+        <strong id="npTrack">—</strong>
+        <span class="muted track-meta" id="npSub"></span>
+      </div>
+      <button id="like" type="button" title="Лайк в МТС Музыке" aria-label="Лайк в МТС Музыке">♥</button>
+      <div id="npRes" class="feedback" role="status"></div>
+      <details id="heardBox"><summary>Недавно играли</summary><ol id="heard"></ol></details>
+    </div>
+    <div class="control-grid">
+      <fieldset id="volControls" disabled>
+        <legend>Громкость</legend>
+        <div class="row">
+          <button type="button" id="volMute" title="Выключить звук" aria-label="Выключить звук" data-lvl="0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>
+              <g class="v1"><path d="M16 9a5 5 0 0 1 0 6"/></g>
+              <g class="v2"><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></g>
+              <g class="vx"><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></g>
+            </svg>
+          </button>
+          <input type="range" id="vol" min="0" max="100" value="0" aria-label="Громкость">
+          <span id="volV">…</span>
+        </div>
+        <div id="volErr" class="feedback err" role="status"></div>
+      </fieldset>
+      <fieldset id="sayControls" disabled>
+        <legend>Текст на колонку</legend>
+        <form id="sayForm">
+          <div class="row mode">
+            <label><input type="radio" name="sayMode" value="say" checked> Произнести вслух</label>
+            <label><input type="radio" name="sayMode" value="cmd" id="rawPhrase"> Выполнить как команду</label>
+          </div>
+          <div class="say-fields">
+            <input type="text" id="sayText" aria-label="Текст для колонки" placeholder="Введите текст">
+            <button class="primary" id="say">Отправить</button>
+          </div>
+          <div id="sayRes" class="feedback" role="status"></div>
+        </form>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="lightingTitle">
+    <h2 id="lightingTitle">Подсветка</h2>
+    <div class="ring-layout">
+      <div class="preview" id="ringPreview" role="img" aria-label="Превью кольца из 12 диодов и верхнего диода">
+        <svg id="top" viewBox="-110 -14 220 28" aria-hidden="true">
+          <defs><filter id="glowTop" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+          <circle id="topHalo" r="9" fill="none" filter="url(#glowTop)"/><circle id="topLed" r="6" fill="#2a2a2a"/>
+          <text x="14" class="toplabel">верх</text>
+        </svg>
+        <svg id="ring" viewBox="-110 -110 220 220" aria-hidden="true">
+          <defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+          <g id="halo" filter="url(#glow)" opacity="0.9"></g><g id="leds"></g>
+          <text id="ringLabel">…</text>
+        </svg>
+        <div id="ringNow"></div>
+      </div>
+
+      <div class="ring-fields">
+        <fieldset id="ringControls" disabled>
+          <legend>Кольцо</legend>
+          <div class="stack">
+            <div class="row seg" id="effects" role="group" aria-label="Эффекты кольца"></div>
+            <div class="row" id="palette" role="group" aria-label="Цвета кольца"></div>
+            <div class="row" id="presets" role="group" aria-label="Готовые палитры кольца"></div>
+            <label class="sl">Скорость <input type="range" id="speed" min="-3.35" max="3.35" step="0.05" value="0"><output id="speedV" for="speed">1×</output></label>
+            <label class="sl">Яркость <input type="range" id="bright" min="1" max="100" value="100"><output id="brightV" for="bright">100%</output></label>
+            <div class="row"><label><input type="checkbox" id="topOwn"> Свой цвет верхнего диода</label>
+              <input type="color" id="topColor" value="#ff0000" aria-label="Цвет верхнего диода" disabled></div>
+            <div class="row"><button type="button" id="rgbOff" aria-pressed="false">Выключить эффект</button></div>
+          </div>
+        </fieldset>
+        <div id="ringErr" class="feedback err" role="status"></div>
+
+        <div class="music-settings">
+          <h3 id="musicTitle">Светомузыка</h3>
+          <fieldset class="stack" id="musicControls" aria-labelledby="musicTitle" disabled>
+            <div class="row seg" id="musicOn" role="group" aria-label="Когда включать светомузыку"></div>
+            <div class="row seg" id="musicFx" role="group" aria-label="Эффекты светомузыки"></div>
+            <div class="row"><label><input type="checkbox" id="musicOwn"> Своя палитра</label>
+              <span class="muted" id="musicPalHint">Используются цвета кольца</span></div>
+            <div id="musicPalBox" class="stack" hidden>
+              <div class="row" id="mpalette" role="group" aria-label="Цвета светомузыки"></div>
+              <div class="row" id="mpresets" role="group" aria-label="Готовые палитры светомузыки"></div>
+            </div>
+            <label class="sl">Задержка <input type="range" id="delay" min="0" max="3000" step="10" value="0" aria-describedby="delayHint"><output id="delayV" for="delay">0 мс</output></label>
+            <p class="muted" id="delayHint">Если вспышки опережают звук, увеличь задержку.</p>
+          </fieldset>
+          <div id="musicErr" class="feedback err" role="status"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="logTitle">
+    <h2 id="logTitle">Последние запросы</h2>
+    <table class="log request-log" aria-labelledby="logTitle">
+      <colgroup><col class="time-col"><col><col class="tag-col"></colgroup>
+      <thead class="sr-only"><tr><th scope="col">Время</th><th scope="col">Фраза</th><th scope="col">Обработчик</th></tr></thead>
+      <tbody id="log"><tr><td colspan="3" class="muted">Пока ничего не сказали</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="panel" aria-labelledby="diagnosticsTitle">
+    <h2 id="diagnosticsTitle">Конфиг и диагностика</h2>
+    <dl class="kv" id="diag"></dl>
+    <details id="rulesBox" hidden><summary>Правила</summary><table class="log"><tbody id="rules"></tbody></table></details>
+    <div id="cfgWarn"></div>
+    <div class="row"><button type="button" id="reload">Перечитать settings.yaml</button> <span id="reloadRes" class="feedback" role="status"></span></div>
+    <details><summary>Подробно (JSON)</summary><pre id="status">…</pre></details>
+  </section>
+</main>
+<script src="app.js"></script>
+</body></html>

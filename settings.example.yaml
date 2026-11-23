@@ -1,0 +1,30 @@
+# Скопируйте в settings.yaml и храните личные значения в локальной копии.
+listen: "127.0.0.1:443"
+sni: vc.go.mail.ru
+ca_cert: /data/capsula-proxy/ca-cert.pem
+ca_key: /data/capsula-proxy/ca-key.pem
+
+# Включайте после проверки совместимости с прошивкой (см. раздел lapi в README.md).
+lapi:
+  enabled: false
+
+admin:
+  listen: "" # Например, "0.0.0.0:8080" для доступа из домашней сети с паролем.
+  user: admin
+  password: ""
+
+music:
+  enabled: false
+  tracks: []
+  mts:
+    token: ""
+
+llm:
+  enabled: false
+  api_key: ""
+  # base_url: https://api.deepseek.com
+  # model: deepseek-flash
+
+rules: []
+debug: false
+log_file: /data/capsula-proxy/proxy.log
