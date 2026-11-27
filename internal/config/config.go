@@ -103,7 +103,10 @@ type LLM struct {
 	MaxTokens int      `json:"max_tokens"` // по умолчанию 500, включая рассуждения
 	// ReasoningEffort — low|medium|high для думающих моделей (gpt-oss); пусто — не слать.
 	ReasoningEffort string `json:"reasoning_effort"`
-	MaxChars        int    `json:"max_chars"` // длина ответа голосом, по умолчанию 300
+	// Extra — поля, которые подмешиваются в тело запроса как есть, напр.
+	// thinking: {type: disabled} у GLM. Не перекрывают model и messages.
+	Extra    map[string]any `json:"extra"`
+	MaxChars int            `json:"max_chars"` // длина ответа голосом, по умолчанию 300
 	// HistoryTurns — сколько прошлых обменов помнить в диалоге (по умолчанию 6, -1 — без истории).
 	HistoryTurns int `json:"history_turns"`
 	// HistoryIdleMin — через сколько минут тишины начинать новый диалог (по умолчанию 5).

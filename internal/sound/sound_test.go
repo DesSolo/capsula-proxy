@@ -97,3 +97,21 @@ func TestCaptureStops(t *testing.T) {
 		t.Fatal("capture still running after linger")
 	}
 }
+
+// Сжатая музыка: громкость гуляет всего на ~3 дБ, шкала всё равно должна ходить
+// от низа до верха, а не стоять у пика.
+func TestVUCompressed(t *testing.T) {
+	a := newAnalyzer()
+	lo, hi := 1.0, 0.0
+	for k := range 400 {
+		amp := 0.3 * (0.85 + 0.15*math.Sin(2*math.Pi*float64(k)/12)) // ~0.25 с период
+		tone(a, 200, amp, k*N)
+		l := a.step(time.Now())
+		if k > 100 {
+			lo, hi = math.Min(lo, l.Level), math.Max(hi, l.Level)
+		}
+	}
+	if lo > 0.3 || hi < 0.9 {
+		t.Fatalf("level range %.2f..%.2f, want ~0..1", lo, hi)
+	}
+}

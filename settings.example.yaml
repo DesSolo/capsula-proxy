@@ -24,6 +24,11 @@ llm:
   api_key: ""
   # base_url: https://api.deepseek.com
   # model: deepseek-flash
+  # Z.ai, бесплатная модель, доступна из РФ:
+  # base_url: https://api.z.ai/api/paas/v4
+  # model: glm-4.7-flash
+  # extra:
+  #   thinking: {type: disabled}
 
 rules: []
 debug: false

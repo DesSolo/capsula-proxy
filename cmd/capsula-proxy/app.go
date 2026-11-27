@@ -110,7 +110,7 @@ func buildLLM(cfg *config.Config) phrase.Handler {
 	if c.Model != "" {
 		cl.Model = c.Model
 	}
-	cl.System, cl.MaxTokens, cl.Effort = c.System, c.MaxTokens, c.ReasoningEffort
+	cl.System, cl.MaxTokens, cl.Effort, cl.Extra = c.System, c.MaxTokens, c.ReasoningEffort, c.Extra
 	h := phrase.NewLLM(cl, lapi.NewClient(""), c.Prefixes, c.MaxChars)
 	h.Turns = max(c.HistoryTurns, 0)
 	h.Idle = time.Duration(c.HistoryIdleMin) * time.Minute

@@ -175,7 +175,8 @@ type analyzer struct {
 	edges  [Bands + 1]int // границы полос в бинах FFT
 	peak   [Bands]float64 // AGC: медленно спадающий максимум полосы
 	smooth [Bands]float64
-	lpeak  float64
+	dbAvg  float64 // средняя громкость, дБ
+	dbDev  float64 // средний разброс громкости вокруг неё, дБ
 	level  float64
 	bassAv float64 // скользящее среднее баса для бита
 	beat   float64
@@ -227,8 +228,7 @@ func (a *analyzer) step(now time.Time) Levels {
 		a.smooth[b] = math.Max(n, a.smooth[b]*0.82)
 		l.Bands[b] = a.smooth[b]
 	}
-	a.lpeak = math.Max(rms, math.Max(a.lpeak*0.995, floor))
-	a.level = math.Max(rms/a.lpeak, a.level*0.85)
+	a.level = math.Max(a.vu(rms), a.level*0.85)
 	l.Level = a.level
 
 	// Бит: бас (две нижние полосы) резко выше своего среднего, не чаще ~4 Гц.
@@ -243,6 +243,33 @@ func (a *analyzer) step(now time.Time) Levels {
 	l.Beat, l.Beats = a.beat, a.beats
 	return l
 }
+
+// Шкала громкости. У сжатой музыки RMS окна почти всегда в паре дБ от пика,
+// и уровень «громкость/пик» стоит у верха шкалы. Поэтому уровень меряется от
+// средней громкости последней секунды в её же разбросах: среднее — около середины,
+// края — ±vuSigmas отклонений.
+const (
+	vuAlpha  = 0.03 // вес окна в среднем: ~1 с памяти
+	vuSigmas = 1.5
+	vuMid    = 0.4 // среднее чуть ниже середины: пиковое удержание тянет вверх
+	vuMinDev = 1.0 // дБ: ровный звук не раздувается в мигание на всю шкалу
+)
+
+func (a *analyzer) vu(rms float64) float64 {
+	if rms < floor {
+		return 0 // тишину не учитываем, чтобы шкала не съехала за паузу
+	}
+	db := 20 * math.Log10(rms)
+	if a.dbDev == 0 {
+		a.dbAvg, a.dbDev = db, vuMinDev*2
+	}
+	a.dbAvg += vuAlpha * (db - a.dbAvg)
+	a.dbDev += vuAlpha * (math.Abs(db-a.dbAvg) - a.dbDev)
+	dev := math.Max(a.dbDev, vuMinDev)
+	return clamp01(vuMid + (db-a.dbAvg)/(2*vuSigmas*dev))
+}
+
+func clamp01(x float64) float64 { return math.Max(0, math.Min(1, x)) }
 
 // fft — радикс-2 на месте, len(x) — степень двойки.
 func fft(x []complex128) {

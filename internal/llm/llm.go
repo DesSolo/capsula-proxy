@@ -19,7 +19,8 @@ type Client struct {
 	Model     string // по умолчанию deepseek-flash
 	System    string
 	MaxTokens int
-	Effort    string // reasoning_effort для думающих моделей; пусто — не шлём
+	Effort    string         // reasoning_effort для думающих моделей; пусто — не шлём
+	Extra     map[string]any // доп. поля тела запроса (thinking и т.п.)
 	HTTP      *http.Client
 }
 
@@ -52,7 +53,11 @@ func (c *Client) Ask(ctx context.Context, history []Turn, question string) (stri
 		msgs = append(msgs, message{"user", t.Q}, message{"assistant", t.A})
 	}
 	msgs = append(msgs, message{"user", question})
-	req := map[string]any{"model": c.Model, "messages": msgs}
+	req := map[string]any{}
+	for k, v := range c.Extra {
+		req[k] = v
+	}
+	req["model"], req["messages"] = c.Model, msgs
 	if c.MaxTokens > 0 {
 		req["max_tokens"] = c.MaxTokens
 	}
