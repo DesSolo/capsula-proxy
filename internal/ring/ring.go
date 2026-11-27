@@ -35,11 +35,11 @@ var MusicEffects = []string{"spectrum", "vu", "beat"}
 // Когда светомузыка перекрывает эффект кольца.
 const (
 	MusicOff    = "off"
-	MusicMTS    = "mts"    // пока играет наш поток МТС (Animator.Playing)
+	MusicStream = "stream" // пока играет наш поток, любой провайдер (Animator.Playing)
 	MusicAlways = "always" // всегда, под любой звук колонки
 )
 
-var MusicModes = []string{MusicOff, MusicMTS, MusicAlways}
+var MusicModes = []string{MusicOff, MusicStream, MusicAlways}
 
 // defaultMusicPalette — если ни у светомузыки, ни у кольца нет цветов.
 var defaultMusicPalette = []Color{{0xff, 0x00, 0x40}, {0xff, 0xa0, 0x00}, {0x00, 0xff, 0xc0}}
@@ -104,11 +104,14 @@ func normalize(s, prev State) (State, []Color, error) {
 	if !known {
 		return s, nil, fmt.Errorf("%w: эффект %q: есть %s", ErrInvalid, s.Effect, strings.Join(Effects, ", "))
 	}
-	if s.MusicOn == "" { // старый формат: music задавал режим «под МТС»
+	switch s.MusicOn {
+	case "": // старый формат: music задавал режим «под поток»
 		s.MusicOn = MusicOff
 		if s.Music != "" {
-			s.MusicOn = MusicMTS
+			s.MusicOn = MusicStream
 		}
+	case "mts": // старое имя режима
+		s.MusicOn = MusicStream
 	}
 	if !slices.Contains(MusicModes, s.MusicOn) {
 		return s, nil, fmt.Errorf("%w: режим светомузыки %q: есть %s", ErrInvalid, s.MusicOn, strings.Join(MusicModes, ", "))
@@ -357,7 +360,7 @@ func (a *Animator) Effective(s State) string {
 	switch s.MusicOn {
 	case MusicAlways:
 		return s.Music
-	case MusicMTS:
+	case MusicStream:
 		if a.Playing != nil && a.Playing() {
 			return s.Music
 		}

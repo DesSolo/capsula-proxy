@@ -323,7 +323,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 const effectNames = {static: 'Узор', gradient: 'Градиент', spin: 'Вращение', breathe: 'Дыхание',
   fade: 'Перелив', wave: 'Волна', comet: 'Комета', rainbow: 'Радуга', off: 'Выкл',
   spectrum: '♫ Спектр', vu: '♫ Уровень', beat: '♫ Бит'};
-const musicModeNames = {off: 'Выкл', mts: 'Под музыку МТС', always: 'Всегда'};
+const musicModeNames = {off: 'Выкл', stream: 'Под нашу музыку', always: 'Всегда'};
 const presets = {
   'Красный': ['#ff0000'], 'Тёплый': ['#ff8c20'], 'Белый': ['#ffffff'], 'RGB': ['#ff0000', '#00ff00', '#0000ff'],
   'Закат': ['#ff2a00', '#ff7a00', '#c0007a', '#5a00c8'], 'Океан': ['#00e0ff', '#0050ff', '#00ffa0'],

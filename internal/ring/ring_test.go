@@ -335,10 +335,15 @@ func TestTop(t *testing.T) {
 }
 
 func TestMusicSettings(t *testing.T) {
-	// Старый ring.json: music без music_on — светомузыка под МТС.
+	// Старый ring.json: music без music_on — светомузыка под поток.
 	s, _, err := normalize(State{Effect: "comet", Colors: []string{"ff8c20"}, Music: "spectrum"}, State{})
-	if err != nil || s.MusicOn != MusicMTS || s.Effect != "comet" {
+	if err != nil || s.MusicOn != MusicStream || s.Effect != "comet" {
 		t.Fatalf("legacy music: %+v %v", s, err)
+	}
+	// Старое имя режима "mts".
+	s, _, err = normalize(State{Effect: "off", MusicOn: "mts", Music: "vu"}, State{})
+	if err != nil || s.MusicOn != MusicStream {
+		t.Fatalf("legacy mts: %+v %v", s, err)
 	}
 	// Старый API: светомузыка как эффект кольца — всегда.
 	s, _, err = normalize(State{Effect: "beat", Colors: []string{"ffffff"}}, State{})
@@ -367,7 +372,7 @@ func TestMusicSettings(t *testing.T) {
 	if err != nil || a.Active() != "vu" {
 		t.Fatalf("always: active %q, %+v %v", a.Active(), st, err)
 	}
-	if _, err := a.Set(State{Effect: "off", MusicOn: MusicMTS, Music: "vu"}); err != nil || a.Active() != "off" {
+	if _, err := a.Set(State{Effect: "off", MusicOn: MusicStream, Music: "vu"}); err != nil || a.Active() != "off" {
 		t.Fatalf("mts while not playing: active %q %v", a.Active(), err)
 	}
 	a.Set(State{Effect: "off"})
