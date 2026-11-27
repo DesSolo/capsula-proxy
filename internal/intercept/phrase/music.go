@@ -13,7 +13,10 @@ import (
 // (трек / «альбом X» / «мою волну» / «избранное») и резолвится в прямые URL. Трек
 // играет одной media-командой; альбом, волна и избранное — радиопотоком Radio (internal/radio),
 // который сам докачивает продолжение. Не нашли — пропускаем дальше, штатный
-// ответ колонки не трогаем.
+// ответ колонки не трогаем. Поиск трека — только если бэкенд сам счёл фразу
+// запросом музыки (MusicAsked), иначе «поставь будильник» ушло бы в поиск.
+// Волна, избранное и альбом узнаются по своим словам: «включи мою волну»
+// бэкенд понимает как radio.play.
 type Music struct {
 	Resolver music.Resolver
 	Prefixes []string
@@ -45,6 +48,10 @@ func (h *Music) Handle(p *Phrase) ([]any, bool) {
 		return nil, false
 	}
 	req := music.ParseRequest(query)
+	if req.Kind == music.KindTrack && !p.MusicAsked() {
+		log.Printf("[music] %q: бэкенд не считает это музыкой (%s), не трогаю", p.ASR, p.Intent())
+		return nil, false
+	}
 	page, err := h.Resolver.Resolve(req)
 	if err != nil {
 		if !errors.Is(err, music.ErrNoMatch) {

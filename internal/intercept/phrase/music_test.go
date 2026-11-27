@@ -36,7 +36,7 @@ func TestMusicHandleInjectsMedia(t *testing.T) {
 	})
 	h := NewMusic(r, nil, nil)
 
-	cmds, ok := h.Handle(&Phrase{ASR: "включи джаз", ID: "pid1"})
+	cmds, ok := h.Handle(musicPhrase("включи джаз", "pid1"))
 	if !ok || len(cmds) != 1 {
 		t.Fatalf("Handle: ok=%v len=%d", ok, len(cmds))
 	}
@@ -46,12 +46,48 @@ func TestMusicHandleInjectsMedia(t *testing.T) {
 	}
 
 	// Нет совпадения в резолвере -> фраза пропускается дальше.
-	if _, ok := h.Handle(&Phrase{ASR: "включи рок", ID: "pid2"}); ok {
+	if _, ok := h.Handle(musicPhrase("включи рок", "pid2")); ok {
 		t.Fatalf("unmatched query should pass through (ok=false)")
 	}
 	// Не музыкальная фраза -> тоже мимо.
 	if _, ok := h.Handle(&Phrase{ASR: "который час", ID: "pid3"}); ok {
 		t.Fatalf("non-music phrase should pass through")
+	}
+}
+
+// musicPhrase — фраза, которую бэкенд распознал как запрос музыки.
+func musicPhrase(asr, id string) *Phrase {
+	hint := map[string]any{"type": "hint", "subscription_required_hint": true}
+	return &Phrase{ASR: asr, ID: id, Raw: map[string]any{"commands": []any{hint}}}
+}
+
+// Бэкенд не счёл фразу музыкой (будильник, таймер) — не ищем, даже если резолвер нашёл бы.
+func TestMusicOnlyWhenBackendAsksMusic(t *testing.T) {
+	r := &fakeResolver{page: music.Page{Tracks: []music.Track{{URL: "u1"}}}}
+	h := NewMusic(r, nil, nil)
+	alarm := &Phrase{ASR: "поставь будильник на 7", Raw: map[string]any{"commands": []any{
+		map[string]any{"type": "tts", "text": "Будильник установлен"}}}}
+	if _, ok := h.Handle(alarm); ok {
+		t.Fatal("будильник ушёл в музыку")
+	}
+	if r.got.Text != "" {
+		t.Fatalf("резолвер вызван: %+v", r.got)
+	}
+	if _, ok := h.Handle(musicPhrase("поставь кино", "p")); !ok {
+		t.Fatal("запрос музыки не взят")
+	}
+	byIntent := &Phrase{ASR: "включи кино", Raw: map[string]any{"skill": "music", "intent": "music.play_track"}}
+	if _, ok := h.Handle(byIntent); !ok {
+		t.Fatal("music.play_track не взят")
+	}
+	prev := &Phrase{ASR: "включи предыдущий трек", Raw: map[string]any{"skill": "music", "intent": "music.previous"}}
+	if _, ok := h.Handle(prev); ok {
+		t.Fatal("music.previous ушёл в поиск трека")
+	}
+	// «включи мою волну» бэкенд считает радио, но волна узнаётся по своим словам.
+	wave := &Phrase{ASR: "включи мою волну", Raw: map[string]any{"skill": "radio", "intent": "radio.play"}}
+	if _, ok := h.Handle(wave); !ok {
+		t.Fatal("волна не взята")
 	}
 }
 
@@ -72,7 +108,7 @@ func TestMusicHandleTrackList(t *testing.T) {
 		Next:   "album:42:3",
 	}}
 	h := NewMusic(r, nil, nil)
-	cmds, ok := h.Handle(&Phrase{ASR: "включи альбом кино группа крови", ID: "pid"})
+	cmds, ok := h.Handle(musicPhrase("включи альбом кино группа крови", "pid"))
 	if !ok || len(cmds) != 3 {
 		t.Fatalf("Handle: ok=%v len=%d", ok, len(cmds))
 	}
@@ -125,7 +161,7 @@ func TestMusicStreamsAlbumAndWave(t *testing.T) {
 	h := NewMusic(r, nil, rd)
 
 	for asr, title := range map[string]string{"включи мою волну": "Моя волна", "включи альбом кино": "кино"} {
-		cmds, ok := h.Handle(&Phrase{ASR: asr, ID: "p1"})
+		cmds, ok := h.Handle(musicPhrase(asr, "p1"))
 		if !ok || len(cmds) != 1 {
 			t.Fatalf("%s: ok=%v, %d команд", asr, ok, len(cmds))
 		}
@@ -140,7 +176,7 @@ func TestMusicStreamsAlbumAndWave(t *testing.T) {
 
 	// Обычный трек останавливает поток и играет одной командой.
 	r.page = music.Page{Tracks: []music.Track{{URL: "u9"}}}
-	if cmds, _ := h.Handle(&Phrase{ASR: "включи джаз", ID: "p2"}); len(cmds) != 1 || rd.stopped != 1 {
+	if cmds, _ := h.Handle(musicPhrase("включи джаз", "p2")); len(cmds) != 1 || rd.stopped != 1 {
 		t.Fatalf("трек: %d команд, Stop %d раз", len(cmds), rd.stopped)
 	}
 }
@@ -182,5 +218,13 @@ func TestRadioControl(t *testing.T) {
 	}
 	if _, ok := h.Handle(&Phrase{ASR: "сделай громче"}); ok {
 		t.Fatal("чужая фраза")
+	}
+	// Фразы нет в списке, но бэкенд понял её как «дальше».
+	for intent, act := range map[string]string{"controls.next": "skip", "controls.previous": "back",
+		"music.previous": "back", "controls.rewind": "replay"} {
+		p := &Phrase{ASR: "как-то по-своему", Raw: map[string]any{"intent": intent}}
+		if cmds, ok := h.Handle(p); !ok || cmds[0].(map[string]any)["url"] != "http://r/"+act+".mp3" {
+			t.Fatalf("%s: ok=%v %#v", intent, ok, cmds)
+		}
 	}
 }

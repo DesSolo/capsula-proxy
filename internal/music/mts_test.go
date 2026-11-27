@@ -129,6 +129,9 @@ func TestParseRequest(t *testing.T) {
 		{"мои лайки в случайном порядке", Request{Kind: KindLikes, Shuffle: true}},
 		{"избранное кино", Request{Kind: KindTrack, Text: "избранное кино"}},
 		{"вперемешку", Request{Kind: KindTrack, Text: "вперемешку"}},
+		{"песню sigma boy", Request{Kind: KindTrack, Text: "sigma boy"}},
+		{"музыку кино", Request{Kind: KindTrack, Text: "кино"}},
+		{"песню", Request{Kind: KindTrack, Text: "песню"}}, // название из одного слова
 	}
 	for _, c := range cases {
 		if got := ParseRequest(c.in); got != c.want {

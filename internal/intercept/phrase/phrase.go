@@ -42,6 +42,28 @@ func (p *Phrase) TTSStreamIDs() []string {
 	return out
 }
 
+// Intent — как бэкенд понял фразу: music.play_track, controls.next, radio.play…
+func (p *Phrase) Intent() string {
+	s, _ := p.Raw["intent"].(string)
+	return s
+}
+
+// MusicAsked — бэкенд распознал запрос музыки: intent music.play* (play, play_track,
+// play_artist). Запасной признак — подсказка subscription_required_hint, которую он
+// шлёт без подписки VK Музыки. skill "music" не годится: у music.previous он тот же.
+// Будильники, таймеры, радио и прочее идут с другими интентами.
+func (p *Phrase) MusicAsked() bool {
+	if strings.HasPrefix(p.Intent(), "music.play") {
+		return true
+	}
+	for _, c := range p.Commands() {
+		if m, ok := c.(map[string]any); ok && m["type"] == "hint" && m["subscription_required_hint"] == true {
+			return true
+		}
+	}
+	return false
+}
+
 // Handler возвращает команды для колонки. ok=false — фраза не его, идём дальше.
 type Handler interface {
 	Name() string

@@ -97,12 +97,20 @@ var (
 	likesQueries = []string{"избранное", "мое избранное", "любимое", "мое любимое",
 		"любимые треки", "мои любимые треки", "мне нравится", "лайки", "мои лайки"}
 	shuffleWords = []string{"вперемешку", "в случайном порядке", "случайное", "случайно"}
+	// fillers — слова после глагола, которые не часть названия: «включи песню X».
+	fillers = []string{"песню", "песня", "музыку", "трек", "композицию"}
 )
 
 // ParseRequest разбирает остаток фразы после глагола: «альбом X» -> KindAlbum,
 // «мою волну» -> KindWave, «избранное [вперемешку]» -> KindLikes, остальное -> поиск трека.
 func ParseRequest(query string) Request {
 	q := strings.ReplaceAll(strings.ToLower(strings.Join(strings.Fields(query), " ")), "ё", "е")
+	for _, w := range fillers {
+		if rest, ok := strings.CutPrefix(q, w+" "); ok {
+			q = rest
+			break
+		}
+	}
 	for _, w := range waveQueries {
 		if q == w {
 			return Request{Kind: KindWave}

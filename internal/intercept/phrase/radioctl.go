@@ -17,6 +17,7 @@ type RadioController interface {
 }
 
 // RadioPhrases — фразы управления потоком (точное совпадение после normalize).
+// Запасной вариант: skip, back и replay ловятся и по интентам бэкенда (intentActions).
 type RadioPhrases struct {
 	Skip, Replay, Back, Like []string
 }
@@ -34,6 +35,16 @@ type RadioControl struct {
 	Radio   RadioController
 	Liker   music.Liker       // nil — фразы лайка не наши
 	actions map[string]string // normalize(фраза) -> действие
+}
+
+// intentActions — интенты бэкенда для управления воспроизведением (сняты с колонки
+// 2026-11-27). Лайк пока только по фразам: его интент не снят.
+var intentActions = map[string]string{
+	"controls.next":     "skip",
+	"music.next":        "skip", // по аналогии с music.previous
+	"controls.previous": "back",
+	"music.previous":    "back", // «верни предыдущий трек»
+	"controls.rewind":   "replay",
 }
 
 func NewRadioControl(r RadioController, l music.Liker, p RadioPhrases) *RadioControl {
@@ -55,7 +66,11 @@ func (h *RadioControl) Handle(p *Phrase) ([]any, bool) {
 		url string
 		ok  bool
 	)
-	switch h.actions[normalize(p.ASR)] {
+	act := h.actions[normalize(p.ASR)]
+	if act == "" {
+		act = intentActions[p.Intent()] // любая формулировка, как её понял бэкенд
+	}
+	switch act {
 	case "skip":
 		url, ok = h.Radio.Skip()
 	case "replay":
