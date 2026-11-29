@@ -14,17 +14,16 @@ import (
 	"sync/atomic"
 
 	"capsula-proxy/internal/certs"
-	"capsula-proxy/internal/intercept"
 	"capsula-proxy/internal/netx"
 	"capsula-proxy/internal/upstream"
 )
 
 type Server struct {
-	SNI          string
-	CA           *certs.CA
-	Upstream     *upstream.Dialer
-	Interceptors *intercept.Live
-	Debug        atomic.Bool // переключается reload'ом
+	SNI            string
+	CA             *certs.CA
+	Upstream       *upstream.Dialer
+	ModifyResponse func(*http.Response) error
+	Debug          atomic.Bool // переключается reload'ом
 
 	rp *httputil.ReverseProxy
 }
@@ -98,5 +97,5 @@ func (s *Server) modifyResponse(resp *http.Response) error {
 	if s.Debug.Load() {
 		log.Printf("%s %s -> %d %s", resp.Request.Method, resp.Request.URL.RequestURI(), resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
-	return s.Interceptors.ModifyResponse(resp)
+	return s.ModifyResponse(resp)
 }

@@ -19,7 +19,7 @@ type Rule struct {
 	// (голос из нашего TTS). Остальные поля ответа не трогаются.
 	SayFile string `json:"say_file"`
 
-	// DropStream убирает stream_id из tts (эксперимент; обычно даёт тишину).
+	// DropStream оставлен для старых конфигов. Отключает подмену текста в say.
 	DropStream bool `json:"drop_stream"`
 
 	// Commands — отдать колонке эти команды как есть (напр. led_animation).

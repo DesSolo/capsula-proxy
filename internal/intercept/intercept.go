@@ -52,7 +52,7 @@ func (ch Chain) ModifyResponse(resp *http.Response) error {
 			log.Printf("intercept %s: %v", it.Name(), err)
 		}
 	}
-	setBody(resp, ex.Body)
+	SetBody(resp, ex.Body)
 	return nil
 }
 
@@ -70,7 +70,8 @@ func readBody(resp *http.Response) ([]byte, error) {
 	return io.ReadAll(r)
 }
 
-func setBody(resp *http.Response, b []byte) {
+// SetBody устанавливает новое тело ответа. Предыдущее тело закрывает вызывающий.
+func SetBody(resp *http.Response, b []byte) {
 	resp.Body = io.NopCloser(bytes.NewReader(b))
 	resp.ContentLength = int64(len(b))
 	resp.Header.Set("Content-Length", strconv.Itoa(len(b)))

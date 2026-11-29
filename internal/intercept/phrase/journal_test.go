@@ -33,7 +33,7 @@ func TestInterceptorJournal(t *testing.T) {
 	it := New(NewRules([]config.Rule{{Match: "мой поток", Say: "ок"}}))
 	it.Journal = j
 	for _, asr := range []string{"привет", "плей мой поток"} {
-		if err := it.Intercept(exchange(`{"result":{"asr_text":"` + asr + `","commands":[]}}`)); err != nil {
+		if err := it.Intercept(exchange(`{"result":{"asr_text":"` + asr + `","commands":[{"type":"tts","stream_id":"id"}]}}`)); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 
 // StreamStore связывает stream_id ожидаемой TTS-фразы с аудио, которое надо
 // отдать вместо серверного. Заполняется на /phrase/result (AudioSay),
-// читается на /stream (StreamSay).
+// читается на /stream.
 type StreamStore struct {
 	mu  sync.Mutex
 	m   map[string][]byte
@@ -42,24 +42,18 @@ func (s *StreamStore) Take(streamID string) ([]byte, bool) {
 	return a, ok
 }
 
-// StreamSay отдаёт наш звук на GET /stream, если его stream_id помечен в сторе.
-type StreamSay struct {
-	store *StreamStore
-}
-
-func NewStreamSay(store *StreamStore) *StreamSay { return &StreamSay{store: store} }
-
-func (*StreamSay) Name() string { return "stream" }
-
-func (*StreamSay) Match(r *http.Request) bool { return r.URL.Path == "/stream" }
-
-func (s *StreamSay) Intercept(ex *intercept.Exchange) error {
-	sid := ex.Req.URL.Query().Get("stream_id")
-	audio, ok := s.store.Take(sid)
-	if !ok {
-		return nil
+// ReplaceResponse отдаёт наш звук на GET /stream, если его stream_id есть в сторе.
+func (s *StreamStore) ReplaceResponse(resp *http.Response) bool {
+	req := resp.Request
+	if req.Method != http.MethodGet || req.URL.Path != "/stream" {
+		return false
 	}
-	ex.Body = audio
-	ex.Resp.Header.Set("Content-Type", "audio/ogg; codecs=opus")
-	return nil
+	audio, ok := s.Take(req.URL.Query().Get("stream_id"))
+	if !ok {
+		return false
+	}
+	resp.Body.Close()
+	intercept.SetBody(resp, audio)
+	resp.Header.Set("Content-Type", "audio/ogg; codecs=opus")
+	return true
 }

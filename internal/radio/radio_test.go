@@ -190,6 +190,104 @@ func TestSkip(t *testing.T) {
 	}
 }
 
+func TestSkipUsesAudibleTrack(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		openNext bool
+		reachEOF bool
+	}{
+		{name: "следующий уже в буфере"},
+		{name: "до конца осталось только то, что в буфере", reachEOF: true},
+		{name: "после следующего уже открывается ещё один", openNext: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			trackA := strings.Repeat("A", 2*chunkSize)
+			trackB := strings.Repeat("B", 2*chunkSize)
+			trackC := strings.Repeat("C", 2*chunkSize)
+			cOpening, releaseC := make(chan struct{}, 1), make(chan struct{})
+			cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/a":
+					io.WriteString(w, trackA)
+				case "/b":
+					io.WriteString(w, trackB)
+				case "/c":
+					select {
+					case cOpening <- struct{}{}:
+					default:
+					}
+					select {
+					case <-releaseC:
+						io.WriteString(w, trackC)
+					case <-r.Context().Done():
+					}
+				}
+			}))
+			defer cdn.Close()
+			st := New("127.0.0.1:8098")
+			defer st.Stop()
+			page := music.Page{Tracks: []music.Track{
+				{Title: "A", URL: cdn.URL + "/a"},
+				{Title: "B", URL: cdn.URL + "/b"},
+			}}
+			want := trackB
+			if tc.openNext {
+				page.Tracks = append(page.Tracks, music.Track{Title: "C", URL: cdn.URL + "/c"})
+				want += trackC
+			}
+			st.Play(nil, page, "")
+			sess := st.current()
+			buf := make([]byte, chunkSize)
+			var pos int64
+			for pos < int64(len(trackA)+len(trackB)) {
+				n, err := sess.readAt(pos, buf)
+				if err != nil {
+					t.Fatal(err)
+				}
+				pos += int64(n)
+				sess.sent(pos)
+			}
+			if tc.reachEOF {
+				if _, err := sess.readAt(pos, buf); err != io.EOF {
+					t.Fatalf("конец потока: %v", err)
+				}
+			}
+			var readDone chan error
+			if tc.openNext {
+				readDone = make(chan error, 1)
+				go func() {
+					_, err := sess.readAt(pos, buf)
+					readDone <- err
+				}()
+				select {
+				case <-cOpening:
+				case <-time.After(2 * time.Second):
+					t.Fatal("третий трек не начал открываться")
+				}
+			}
+			track, playing := st.Playing()
+			if !playing || track.Title != "A" {
+				t.Fatalf("слышно %q, ожидался A", track.Title)
+			}
+			url, ok := st.Skip()
+			if !ok {
+				t.Fatal("Skip отклонён")
+			}
+			close(releaseC)
+			if readDone != nil {
+				if err := <-readDone; err != nil {
+					t.Fatal(err)
+				}
+			}
+			rec := httptest.NewRecorder()
+			st.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
+			if rec.Code != http.StatusOK || rec.Body.String() != want {
+				t.Fatalf("после Skip статус %d, начало %.16q, длина %d", rec.Code, rec.Body.String(), rec.Body.Len())
+			}
+		})
+	}
+}
+
 // get читает URL потока целиком (до конца потока).
 func get(t *testing.T, u string) string {
 	t.Helper()

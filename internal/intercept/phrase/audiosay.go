@@ -6,7 +6,7 @@ import (
 )
 
 // AudioSay: если asr_text совпал с правилом, запоминает stream_id ответа в
-// сторе (→ StreamSay подменит звук на /stream). Команды ответа не меняет —
+// сторе (→ StreamStore подменит звук на /stream). Команды ответа не меняет —
 // колонка сама запросит /stream по тому же stream_id.
 type AudioSay struct {
 	audio map[string][]byte // lower(match) -> ogg/opus

@@ -35,8 +35,14 @@ func (h *Rules) Handle(p *Phrase) ([]any, bool) {
 			log.Printf(">>> inject %q -> %s", p.ASR, r.URL)
 			return []any{MediaCommand(r.URL, r.Title, p.ID, false)}, true
 		case r.Say != "":
-			log.Printf(">>> say %q -> %q (drop_stream=%v)", p.ASR, r.Say, r.DropStream)
-			return SayCommands(p.Commands(), r.Say, r.DropStream), true
+			if r.DropStream {
+				return nil, false
+			}
+			cmds, ok := SayCommands(p.Commands(), r.Say)
+			if ok {
+				log.Printf(">>> say %q -> %q", p.ASR, r.Say)
+			}
+			return cmds, ok
 		}
 		// say_file и т.п. — не наш случай, пусть обрабатывает следующий Handler.
 	}

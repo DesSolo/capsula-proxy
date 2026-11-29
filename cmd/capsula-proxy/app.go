@@ -90,7 +90,7 @@ func buildChain(cfg *config.Config, store *phrase.StreamStore, st *radio.Station
 	phrases := phrase.New(handlers...)
 	phrases.Debug = cfg.Debug
 	phrases.Journal = j
-	return intercept.Chain{phrases, phrase.NewStreamSay(store)}, nil
+	return intercept.Chain{phrases}, nil
 }
 
 // buildLLM: ответ говорится через lapi, без него хендлер не нужен.
@@ -258,7 +258,8 @@ func restartRequired(boot, cur *config.Config) []string {
 	diff("admin", boot.Admin, cur.Admin)
 	// Сервер потока поднимается на старте: сменить его параметры — рестарт.
 	br, cr := boot.Music.Radio, cur.Music.Radio
-	diff("music.radio", [3]any{br.Listen, br.BufferMB, br.LeadSec}, [3]any{cr.Listen, cr.BufferMB, cr.LeadSec})
+	diff("music.radio", [4]any{br.Listen, br.BufferMB, br.LeadSec, br.FeedbackOn()},
+		[4]any{cr.Listen, cr.BufferMB, cr.LeadSec, cr.FeedbackOn()})
 	if !boot.Music.Enabled && cur.Music.Enabled {
 		out = append(out, "music.enabled") // сервер потока поднимается на старте
 	}

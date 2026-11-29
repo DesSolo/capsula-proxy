@@ -1,8 +1,10 @@
 package phrase
 
-// SayCommands подменяет текст в командах text/tts бэкенда на свой, остальные
-// поля оставляет как есть. Если tts в ответе не было, добавляет text+tts.
-func SayCommands(orig []any, text string, dropStream bool) []any {
+import "strings"
+
+// SayCommands подменяет текст в командах text/tts. Для озвучки нужен
+// stream_id бэкенда: без него колонка зависает.
+func SayCommands(orig []any, text string) ([]any, bool) {
 	var out []any
 	hasTTS := false
 	for _, c := range orig {
@@ -14,21 +16,18 @@ func SayCommands(orig []any, text string, dropStream bool) []any {
 		case "text":
 			out = append(out, with(m, "text", text))
 		case "tts":
-			hasTTS = true
-			n := with(m, "text", text)
-			if dropStream {
-				delete(n, "stream_id")
+			id, _ := m["stream_id"].(string)
+			if strings.TrimSpace(id) == "" {
+				continue
 			}
-			out = append(out, n)
+			hasTTS = true
+			out = append(out, with(m, "text", text))
 		}
 	}
 	if !hasTTS {
-		out = []any{
-			map[string]any{"type": "text", "text": text},
-			map[string]any{"type": "tts", "text": text, "blocking": true, "normalize": true},
-		}
+		return nil, false
 	}
-	return out
+	return out, true
 }
 
 func with(m map[string]any, k string, v any) map[string]any {

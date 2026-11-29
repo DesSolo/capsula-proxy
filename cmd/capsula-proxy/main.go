@@ -73,17 +73,23 @@ func main() {
 	dialer := upstream.New(cfg.SNI, cfg.UpstreamDNS,
 		time.Duration(cfg.UpstreamRefreshSec)*time.Second)
 	go dialer.Run(context.Background())
+	live := intercept.NewLive(chain)
 	srv := &proxy.Server{
-		SNI:          cfg.SNI,
-		CA:           ca,
-		Upstream:     dialer,
-		Interceptors: intercept.NewLive(chain),
+		SNI:      cfg.SNI,
+		CA:       ca,
+		Upstream: dialer,
+		ModifyResponse: func(resp *http.Response) error {
+			if store.ReplaceResponse(resp) {
+				return nil
+			}
+			return live.ModifyResponse(resp)
+		},
 	}
 	srv.Debug.Store(cfg.Debug)
 
 	a := &app{
 		path: path, started: time.Now(), boot: cfg, cfg: cfg, loadedAt: time.Now(),
-		store: store, journal: journal, radio: station, chain: srv.Interceptors, srv: srv, dialer: dialer,
+		store: store, journal: journal, radio: station, chain: live, srv: srv, dialer: dialer,
 		lapi: lapiState{State: "disabled"},
 	}
 

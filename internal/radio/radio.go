@@ -291,7 +291,7 @@ type session struct {
 	seen     map[string]bool // trackKey сыгранных в этом потоке
 	dry      int             // порций подряд из одних повторов
 	hist     []music.Track   // открытые треки по порядку: «назад» и «что играет»
-	pending  []int           // индексы hist, которые играть раньше очереди
+	nextHist int             // индекс следующего трека истории, len(hist) — читаем очередь
 	srcTrack int             // индекс src в hist
 	name     string          // название потока для media-команды
 	jumps    int             // сколько было переходов: номер актуального URL
@@ -366,32 +366,35 @@ func (s *session) jumpOrigin(jump int) (int64, bool) {
 	return s.origin, jump == s.jumps
 }
 
-// jump бросает текущую закачку и начинает новый URL с края потока: туда
-// ляжет следующий трек. back<0 — «дальше» по очереди; back>=0 — переиграть
-// историю с трека на back назад от слышимого (всё после него уже закачано,
-// но не услышано или ещё звучит). Возвращает URL для новой media-команды.
+// jump начинает новый URL с края потока. back<0 — следующий после слышимого,
+// back>=0 — переиграть историю с трека на back назад от слышимого.
 func (s *session) jump(back int) (string, bool) {
 	s.mu.Lock()
 	now := time.Now()
-	a := s.clk.audible(now)
+	a := -1
+	if i := s.clk.audibleSeg(now); i >= 0 && s.clk.segs[i].start >= s.origin {
+		a = s.clk.segs[i].track
+	}
 	cur, ok := s.histAt(a)
 	switch {
 	case back < 0:
+		if ok {
+			s.nextHist = a + 1
+		}
 		log.Printf(">>> radio: дальше (было %q)", cur.Title)
 	case !ok:
 		s.mu.Unlock()
 		return "", false
 	default:
-		from := max(a-back, 0)
-		s.pending = s.pending[:0]
-		for i := from; i < len(s.hist); i++ {
-			s.pending = append(s.pending, i)
-		}
+		s.nextHist = max(a-back, 0)
 		if back == 0 {
 			log.Printf(">>> radio: заново %q", cur.Title)
 		} else {
-			log.Printf(">>> radio: назад (было %q, играю %q)", cur.Title, s.hist[from].Title)
+			log.Printf(">>> radio: назад (было %q, играю %q)", cur.Title, s.hist[s.nextHist].Title)
 		}
+	}
+	if s.nextHist < len(s.hist) {
+		s.eof, s.fails = false, 0
 	}
 	if s.playing {
 		s.finishLocked(s.clk.playedAt(now))
@@ -533,7 +536,7 @@ func (s *session) open() {
 	t, idx, err := s.nextTrack()
 	if errors.Is(err, errNoTracks) {
 		s.mu.Lock()
-		s.eof = true
+		s.eof = s.nextHist == len(s.hist)
 		s.mu.Unlock()
 		return
 	}
@@ -555,7 +558,18 @@ func (s *session) open() {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed || idx >= 0 && idx != s.nextHist {
+		if body != nil {
+			body.Close()
+		}
+		return
+	}
 	if err != nil {
+		if idx >= 0 {
+			s.nextHist++
+		} else if s.nextHist < len(s.hist) {
+			return // пока открывали трек, поступил переход к истории
+		}
 		s.fails++
 		log.Printf("[radio] %q: %v (подряд %d)", t.Title, err, s.fails)
 		if s.fails >= maxFails {
@@ -563,15 +577,16 @@ func (s *session) open() {
 		}
 		return
 	}
-	if s.closed {
-		body.Close()
-		return
-	}
-	s.fails = 0
 	if idx < 0 {
 		s.hist = append(s.hist, t)
 		idx = len(s.hist) - 1
+		if idx != s.nextHist {
+			body.Close() // трек из очереди сыграет после выбранных из истории
+			return
+		}
 	}
+	s.nextHist++
+	s.fails = 0
 	s.srcTrack = idx
 	s.body, s.src, s.srcGen, s.title = body, src, s.gen, t.Title
 	s.srcRate, s.srcFresh = rate, true
@@ -583,48 +598,40 @@ var errNoTracks = errors.New("radio: треки кончились")
 // maxDryPages — порций подряд из одних повторов, после которых повтор лучше тишины.
 const maxDryPages = 3
 
-// nextTrack: сначала треки истории после «назад» (idx — их индекс в hist),
+// nextTrack: сначала треки истории после перехода (idx — их индекс в hist),
 // затем очередь (idx=-1) без звучавших в этом потоке; очередь пуста —
 // докачивает порцию по next. Волна МТС продолжает по последнему треку и
 // охотно возвращает уже сыгранные — их пропускаем.
 func (s *session) nextTrack() (music.Track, int, error) {
 	s.mu.Lock()
-	if len(s.pending) > 0 {
-		i := s.pending[0]
-		s.pending = s.pending[1:]
-		t := s.hist[i]
-		s.mu.Unlock()
-		return t, i, nil
-	}
-	s.mu.Unlock()
-	t, err := s.nextQueued()
-	return t, -1, err
-}
-
-func (s *session) nextQueued() (music.Track, error) {
-	s.mu.Lock()
 	defer s.mu.Unlock()
 	for {
+		if s.closed {
+			return music.Track{}, -1, errNoTracks
+		}
+		if t, ok := s.histAt(s.nextHist); ok {
+			return t, s.nextHist, nil
+		}
 		for len(s.queue) > 0 {
 			t := s.queue[0]
 			s.queue = s.queue[1:]
 			if s.seenTrack(t) {
 				continue
 			}
-			return t, nil
+			return t, -1, nil
 		}
-		if s.next == "" || s.res == nil || s.closed {
-			return music.Track{}, errNoTracks
+		if s.next == "" || s.res == nil {
+			return music.Track{}, -1, errNoTracks
 		}
 		token := s.next
 		s.mu.Unlock()
 		page, err := s.res.Resolve(music.Request{Kind: music.KindPage, Text: token})
 		s.mu.Lock()
 		if err != nil {
-			return music.Track{}, fmt.Errorf("порция %q: %w", token, err)
+			return music.Track{}, -1, fmt.Errorf("порция %q: %w", token, err)
 		}
 		if len(page.Tracks) == 0 {
-			return music.Track{}, fmt.Errorf("порция %q пустая", token)
+			return music.Track{}, -1, fmt.Errorf("порция %q пустая", token)
 		}
 		s.next = page.Next
 		fresh := make([]music.Track, 0, len(page.Tracks))
