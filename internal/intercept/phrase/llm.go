@@ -2,7 +2,9 @@ package phrase
 
 import (
 	"context"
+	"errors"
 	"log"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -91,9 +93,16 @@ func (h *LLM) answer(q string) {
 	if err != nil {
 		log.Printf("[llm] %q: %v", q, err)
 		a = "Не получилось спросить нейросеть"
+		if errors.Is(err, llm.ErrRateLimit) {
+			a = "Лимит запросов к нейросети исчерпан. Попробуйте чуть позже."
+		}
 	} else {
 		a = SpeakableText(a, h.MaxChars)
-		h.remember(llm.Turn{Q: q, A: a})
+		if a == "" {
+			a = "Не нашла ответа."
+		} else {
+			h.remember(llm.Turn{Q: q, A: a})
+		}
 		log.Printf("[llm] %q -> %q (%s, история %d)", q, a, time.Since(start).Round(time.Millisecond), len(hist))
 	}
 	if h.Dialog {
@@ -197,9 +206,16 @@ func (h *LLM) remember(t llm.Turn) {
 	h.last = time.Now()
 }
 
-// SpeakableText убирает markdown и переносы и режет по границе предложения
+var (
+	markdownLink = regexp.MustCompile(`\[([^\]\n]+)\]\(https?://[^\s)]+\)`)
+	sourceRef    = regexp.MustCompile(`\s*(?:〖\d+†[^〗]*〗|【\d+†[^】]*】|\[\d+\]|\(?https?://[^\s)]+[^\s).,;!?]\)?)`)
+)
+
+// SpeakableText убирает ссылки, цитаты, markdown и переносы и режет по границе предложения
 // до maxChars рун.
 func SpeakableText(s string, maxChars int) string {
+	s = markdownLink.ReplaceAllString(s, "$1")
+	s = sourceRef.ReplaceAllString(s, "")
 	s = strings.Map(func(r rune) rune {
 		switch r {
 		case '*', '#', '`', '_', '>', '|':

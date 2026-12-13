@@ -13,6 +13,8 @@ import (
 	"time"
 )
 
+var ErrRateLimit = errors.New("llm: превышен лимит запросов")
+
 type Client struct {
 	BaseURL   string // по умолчанию https://api.deepseek.com
 	Key       string
@@ -77,6 +79,9 @@ func (c *Client) Ask(ctx context.Context, history []Turn, question string) (stri
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return "", ErrRateLimit
+	}
 	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	var out struct {
 		Choices []struct {

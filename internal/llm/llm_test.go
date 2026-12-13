@@ -29,3 +29,15 @@ func TestAskExtra(t *testing.T) {
 		t.Fatalf("extra перекрыл model: %v", got["model"])
 	}
 }
+
+func TestAskRateLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+	c := New("k")
+	c.BaseURL = srv.URL
+	if _, err := c.Ask(context.Background(), nil, "вопрос"); err != ErrRateLimit {
+		t.Fatalf("ожидался лимит, получили %v", err)
+	}
+}

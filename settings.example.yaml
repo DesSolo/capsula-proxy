@@ -22,8 +22,21 @@ music:
 llm:
   enabled: false
   api_key: ""
+  system: |
+    Ты Маруся, голосовая помощница в умной колонке. Твои ответы звучат вслух.
+    О себе всегда говори в женском роде, даже если к тебе обратились в мужском.
+    Например, «я поняла», «я бы сказала», «я готова».
+    Отвечай по-русски кратко, без разметки.
   # base_url: https://api.deepseek.com
   # model: deepseek-flash
+  # Веб-поиск Groq. Добавьте в system указание искать свежие данные.
+  # base_url: https://api.groq.com/openai/v1
+  # model: openai/gpt-oss-120b
+  # reasoning_effort: low
+  # max_tokens: 2048
+  # extra:
+  #   tools: [{type: browser_search}]
+  #   tool_choice: auto
   # Z.ai, бесплатная модель, доступна из РФ:
   # base_url: https://api.z.ai/api/paas/v4
   # model: glm-4.7-flash
