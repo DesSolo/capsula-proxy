@@ -66,8 +66,9 @@ pre { max-width: 100%; padding: 12px; overflow: auto; border-radius: 9px; backgr
 .control-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 14px; }
 .control-grid fieldset { padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; }
 .control-grid legend { padding-inline: 4px; }
-#vol { flex: 1 1 90px; min-height: 36px; }
-#volV { min-width: 6ch; text-align: right; font-variant-numeric: tabular-nums; }
+#vol { flex: 1 1 0; min-height: 36px; }
+.vol-step { min-width: 40px; min-height: 40px; padding: 0; font-size: 1.25rem; }
+#volV { margin-left: 6px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 #volMute { display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 7px; }
 #volMute svg { width: 21px; height: 21px; }
 #volMute g { display: none; }

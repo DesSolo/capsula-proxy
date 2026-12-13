@@ -8,8 +8,25 @@ import (
 	"strings"
 )
 
+// В LAPI диод 0 стоит на час, а в эффектах и превью — на 12 часов.
+func lapiIndex(i int) int {
+	if i == DefaultLeds {
+		return i // отдельный верхний диод
+	}
+	return (i + DefaultLeds - 1) % DefaultLeds
+}
+
+// LAPIFrame переводит полный кадр из порядка превью в порядок диодов колонки.
+func LAPIFrame(frame []string) []string {
+	out := make([]string, HwLeds)
+	for i, color := range frame {
+		out[lapiIndex(i)] = color
+	}
+	return out
+}
+
 // SysfsReadback читает, что горит на кольце, из /sys/class/leds. Раскладка
-// снята с устройства: тройка led{3t+1..3t+3} (IS31FL3236) — диод (t+ringShift) mod 12
+// снята с устройства: тройка led{3t+1..3t+3} (IS31FL3236) — диод LAPI (t+ringShift) mod 12
 // в порядке G, R, B; верхний диод (AW2013) — led37..39 в порядке R, G, B.
 // Возвращает leds цветов в порядке кадра. nil — каналов нет.
 func SysfsReadback(dir string, leds int) func() ([]string, error) {
@@ -45,7 +62,7 @@ func SysfsReadback(dir string, leds int) func() ([]string, error) {
 			var c Color
 			var err error
 			if i < ringLeds {
-				t := (i - ringShift + ringLeds) % ringLeds
+				t := (lapiIndex(i) - ringShift + ringLeds) % ringLeds
 				c, err = rgb(3*t+2, 3*t+1, 3*t+3)
 			} else {
 				c, err = rgb(37, 38, 39)
@@ -59,7 +76,7 @@ func SysfsReadback(dir string, leds int) func() ([]string, error) {
 	}
 }
 
-// Кольцо в sysfs: 12 диодов, тройка t — диод (t+ringShift) mod 12.
+// Кольцо в sysfs: 12 диодов, тройка t — диод LAPI (t+ringShift) mod 12.
 const (
 	ringLeds  = 12
 	ringShift = 9

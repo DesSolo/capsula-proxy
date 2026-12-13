@@ -309,7 +309,10 @@ func TestSysfsReadback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, h := range got {
+	if got[0] != "222324" || got[1] != "010203" || got[12] != "252627" {
+		t.Fatalf("порядок в превью: %v", got)
+	}
+	for i, h := range LAPIFrame(got) {
 		if want := (Color{uint8(3*i + 1), uint8(3*i + 2), uint8(3*i + 3)}).Hex(); h != want {
 			t.Errorf("диод %d: %s, want %s", i, h, want)
 		}

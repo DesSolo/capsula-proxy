@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>capsula-proxy</title>
+<title>Капсула</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header>
-    <h1>capsula-proxy</h1>
+    <h1>Капсула</h1>
     <div class="row bar" id="bar"><span class="it muted">Загрузка статуса…</span></div>
   </header>
 
@@ -27,7 +27,7 @@
     </div>
     <div class="control-grid">
       <fieldset id="volControls" disabled>
-        <legend>Громкость</legend>
+        <legend>Громкость <span id="volV">…</span></legend>
         <div class="row">
           <button type="button" id="volMute" title="Выключить звук" aria-label="Выключить звук" data-lvl="0">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -37,8 +37,9 @@
               <g class="vx"><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></g>
             </svg>
           </button>
+          <button type="button" class="vol-step" id="volDown" aria-label="Уменьшить громкость">−</button>
           <input type="range" id="vol" min="0" max="100" value="0" aria-label="Громкость">
-          <span id="volV">…</span>
+          <button type="button" class="vol-step" id="volUp" aria-label="Увеличить громкость">+</button>
         </div>
         <div id="volErr" class="feedback err" role="status"></div>
       </fieldset>

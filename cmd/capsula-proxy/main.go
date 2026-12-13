@@ -96,7 +96,10 @@ func main() {
 	// Кольцо живёт на lapi; состояние переживает рестарт в ring.json рядом с конфигом.
 	var rg *ring.Animator
 	if cfg.Lapi.Enabled {
-		rg = ring.New(lapi.NewClient("").SetRGB)
+		client := lapi.NewClient("")
+		rg = ring.New(func(frame []string) error {
+			return client.SetRGB(ring.LAPIFrame(frame))
+		})
 		rg.Audio = sound.New(soundDevice)
 		rg.StatePath = filepath.Join(filepath.Dir(path), "ring.json")
 		rg.Readback = ring.SysfsReadback("/sys/class/leds", ring.HwLeds)

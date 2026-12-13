@@ -227,6 +227,8 @@ function volStore(v) { try { v == null ? localStorage.removeItem(volKey) : local
 function volStored() { try { return parseInt(localStorage.getItem(volKey), 10) || null; } catch (e) { return null; } }
 function volShow(v, pct) {
   $('vol').value = v;
+  $('volDown').disabled = v === 0;
+  $('volUp').disabled = v === 100;
   $('volV').textContent = v + ' / 100';
   $('volV').title = pct == null ? '' : pct + '% в PulseAudio';
   // иконки Lucide volume-x / volume-1 / volume-2
@@ -275,6 +277,10 @@ function volSet(v, delay) {
   volShow(v);
   saveVolume(v, delay);
 }
+// Соседние уровни на кривой PulseAudio иногда совпадают.
+const volumeStep = 2;
+$('volDown').onclick = () => volSet($('vol').valueAsNumber - volumeStep, 150);
+$('volUp').onclick = () => volSet($('vol').valueAsNumber + volumeStep, 150);
 $('vol').oninput = () => volSet($('vol').valueAsNumber, 150);
 $('vol').onpointerdown = e => { volumePointer = e.pointerId; };
 function endVolumeDrag(e) {
