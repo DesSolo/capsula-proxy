@@ -130,3 +130,49 @@ func TestLLMDialogListen(t *testing.T) {
 		t.Fatal("после стопа фраза ушла в LLM")
 	}
 }
+
+func TestLLMRetryMarusya(t *testing.T) {
+	a := fakeAsker{got: make(chan string, 1)}
+	s := fakeSpeaker{make(chan string, 1)}
+	h := NewLLM(a, s, nil, 0)
+	h.Dialog = true
+	const question = "Сколько будет 2,5 плюс 3,5?"
+	for _, asr := range []string{"Спроси нейросеть", "Какая погода?", question, "повтори за мной ответ"} {
+		if _, ok := h.Handle(&Phrase{ASR: asr}); ok {
+			t.Fatalf("перехвачено %q", asr)
+		}
+	}
+	cmds, ok := h.Handle(&Phrase{ASR: "Спроси, нейросеть!"})
+	if !ok || len(cmds) != 0 {
+		t.Fatalf("ok=%v cmds=%v", ok, cmds)
+	}
+	select {
+	case q := <-a.got:
+		if q != question {
+			t.Fatalf("вопрос %q", q)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("LLM не спросили")
+	}
+	<-s.said
+	if _, ok := h.Handle(&Phrase{ASR: "спроси нейросеть"}); ok {
+		t.Fatal("повторно отправили старый вопрос")
+	}
+}
+
+func TestLLMRetryRouting(t *testing.T) {
+	h := NewLLM(nil, nil, nil, 0)
+	h.question("старый вопрос")
+	h.previousAt = time.Now().Add(-2 * h.Idle)
+	if got := h.question("спроси нейросеть"); got != "" {
+		t.Fatalf("отправили устаревший вопрос %q", got)
+	}
+	h.question("другой вопрос")
+	if got := h.question("спроси нейросеть, почему небо голубое?"); got != "почему небо голубое" {
+		t.Fatalf("явный вопрос %q", got)
+	}
+	h.Prefixes = []string{"бот"}
+	if got := h.question("спроси нейросеть"); got != "" {
+		t.Fatalf("сработал отключённый префикс: %q", got)
+	}
+}

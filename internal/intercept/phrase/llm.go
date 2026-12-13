@@ -41,9 +41,11 @@ type LLM struct {
 	DialogWindow time.Duration
 	StopPhrases  []string
 
-	mu      sync.Mutex
-	history []llm.Turn
-	last    time.Time
+	mu         sync.Mutex
+	history    []llm.Turn
+	last       time.Time
+	previous   string // последняя фраза для Маруси
+	previousAt time.Time
 	// sayAt — когда отправили «повтори за мной». Текст не сравниваем: ASR
 	// колонки теряет тире и т.п., и дословно ответ не совпадает.
 	sayAt time.Time
@@ -71,11 +73,8 @@ func (h *LLM) Handle(p *Phrase) ([]any, bool) {
 			return cmds, true
 		}
 	}
-	q, ok := h.question(p.ASR)
-	if !ok && h.Dialog {
-		q, ok = h.followUp(p)
-	}
-	if !ok {
+	q := h.question(p.ASR)
+	if q == "" {
 		return nil, false
 	}
 	log.Printf(">>> llm %q phrase_id=%s", q, p.ID)
@@ -129,28 +128,51 @@ func (h *LLM) listenAfterSay(p *Phrase) ([]any, bool) {
 	return cmds, true
 }
 
-// followUp — фраза без префикса внутри окна диалога. Стоп-фраза закрывает
-// диалог и отвечает пустым списком команд.
-func (h *LLM) followUp(p *Phrase) (string, bool) {
-	if strings.HasPrefix(normalize(p.ASR), sayPrefix) {
-		return "", false // озвучка, а не реплика человека
+// question выбирает вопрос для LLM или запоминает обращение к Марусе.
+// Озвучка ответа не считается новой репликой.
+func (h *LLM) question(asr string) string {
+	low := normalize(asr)
+	if low == "" || strings.HasPrefix(low, sayPrefix) {
+		return ""
 	}
+
 	h.mu.Lock()
-	open := time.Now().Before(h.until)
+	defer h.mu.Unlock()
+	open := h.Dialog && time.Now().Before(h.until)
 	h.until = time.Time{}
-	h.mu.Unlock()
-	if !open {
-		return "", false
-	}
-	log.Printf("[llm] dialog: продолжение %q", p.ASR)
-	q := normalize(p.ASR)
-	for _, s := range h.StopPhrases {
-		if q == normalize(s) {
-			log.Printf(">>> llm dialog: стоп %q", p.ASR)
-			return "", false
+	previous := h.previous
+	h.previous = ""
+
+	const retry = "спроси нейросеть"
+	for _, pre := range h.Prefixes {
+		pre = normalize(pre)
+		if pre == "спроси" || pre == retry {
+			if low == retry {
+				if h.Idle > 0 && time.Since(h.previousAt) > h.Idle {
+					return ""
+				}
+				return previous
+			}
+			if q, ok := strings.CutPrefix(low, retry+" "); ok {
+				return q
+			}
+		}
+		if pre != "" {
+			if q, ok := strings.CutPrefix(low, pre+" "); ok {
+				return q
+			}
 		}
 	}
-	return q, q != ""
+	for _, stop := range h.StopPhrases {
+		if low == normalize(stop) {
+			return ""
+		}
+	}
+	if open {
+		return low
+	}
+	h.previous, h.previousAt = asr, time.Now()
+	return ""
 }
 
 // snapshot — история для нового вопроса; устаревшую сбрасывает.
@@ -173,19 +195,6 @@ func (h *LLM) remember(t llm.Turn) {
 		h.history = h.history[n:]
 	}
 	h.last = time.Now()
-}
-
-func (h *LLM) question(asr string) (string, bool) {
-	low := normalize(asr)
-	for _, pre := range h.Prefixes {
-		pre = normalize(pre)
-		if pre == "" || !strings.HasPrefix(low, pre+" ") {
-			continue
-		}
-		q := strings.TrimSpace(strings.TrimPrefix(low, pre))
-		return q, q != ""
-	}
-	return "", false
 }
 
 // SpeakableText убирает markdown и переносы и режет по границе предложения
